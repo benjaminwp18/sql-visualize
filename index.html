@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>SQL Visualizer</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+        <main>
+            <h1>SQL Visualizer</h1>
+            <label for="constraints-textarea">Foreign key constraints (CSV)</label>
+            <textarea id="constraints-textarea" spellcheck="false">FK_COLUMN,CHILD_TABLE,PARENT_SCHEMA,PARENT_TABLE,PARENT_COLUMN,FK_CONSTRAINT_NAME
+USER_ID,USER_FILES,SCHEMA1,USERS,IDENTITY,CONSTRAINT1
+FILE_ID,USER_FILES,SCHEMA1,FILES,IDENTITY,CONSTRAINT2
+FILE_ID,FILE_PERMS,SCHEMA1,FILES,IDENTITY,CONSTRAINT3</textarea>
+            <label>
+                <input id="include-constraint-names" type="checkbox">
+                Include constraint names on relationships
+            </label>
+            <label>
+                <input id="direction-top-to-bottom" type="checkbox">
+                Flow top-to-bottom
+            </label>
+            <label for="layout-select">Mermaid layout</label>
+            <select id="layout-select">
+                <option value="dagre" selected>Dagre (faster)</option>
+                <option value="elk">ELK (clearer)</option>
+            </select>
+            <button id="render-button" type="button" aria-live="polite">Render diagram</button>
+            <p id="error-message" role="alert"></p>
+            <label for="mermaid-source">Mermaid source</label>
+            <textarea id="mermaid-source" spellcheck="false" aria-label="Generated Mermaid source"></textarea>
+            <label for="mermaid-pre">Diagram preview (<a id="download-link" aria-disabled="true" tabindex="-1">download</a>)</label>
+            <pre id="mermaid-pre" class="mermaid"></pre>
+        </main>
+        <script src="mermaid.min.js"></script>
+        <script src="main.js"></script>
+    </body>
+</html>

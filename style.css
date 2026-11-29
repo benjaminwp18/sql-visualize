@@ -1,8 +1,41 @@
 :root {
-    color-scheme: light;
+    color-scheme: light dark;
+    --page-background: #f3f6fa;
+    --text-color: #1f2937;
+    --heading-color: #132238;
+    --surface-color: #fff;
+    --secondary-surface-color: #f8fafc;
+    --border-color: #cbd5e1;
+    --preview-border-color: #dbe3ed;
+    --button-color: #2563eb;
+    --button-hover-color: #1d4ed8;
+    --focus-color: #93c5fd;
+    --error-color: #b91c1c;
+    --current-status-color: #15803d;
+    --dirty-status-color: #b91c1c;
+    --unavailable-status-color: #64748b;
     font-family: system-ui, sans-serif;
-    color: #1f2937;
-    background: #f3f6fa;
+    color: var(--text-color);
+    background: var(--page-background);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --page-background: #111827;
+        --text-color: #e5e7eb;
+        --heading-color: #f8fafc;
+        --surface-color: #1f2937;
+        --secondary-surface-color: #172033;
+        --border-color: #475569;
+        --preview-border-color: #374151;
+        --button-color: #2563eb;
+        --button-hover-color: #3b82f6;
+        --focus-color: #60a5fa;
+        --error-color: #fca5a5;
+        --current-status-color: #4ade80;
+        --dirty-status-color: #fca5a5;
+        --unavailable-status-color: #9ca3af;
+    }
 }
 
 * {
@@ -21,7 +54,7 @@ main {
 
 h1 {
     margin-top: 0;
-    color: #132238;
+    color: var(--heading-color);
 }
 
 label {
@@ -36,9 +69,9 @@ select {
     display: block;
     width: 100%;
     padding: 0.8rem;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-color);
     border-radius: 0.5rem;
-    background: #fff;
+    background: var(--surface-color);
     color: inherit;
     font: inherit;
 }
@@ -51,7 +84,7 @@ textarea {
 
 #mermaid-source {
     min-height: 9rem;
-    background: #f8fafc;
+    background: var(--secondary-surface-color);
 }
 
 button {
@@ -59,7 +92,7 @@ button {
     padding: 0.65rem 1.1rem;
     border: 0;
     border-radius: 0.45rem;
-    background: #2563eb;
+    background: var(--button-color);
     color: #fff;
     font: inherit;
     font-weight: 650;
@@ -77,20 +110,20 @@ button {
 }
 
 .database-status.is-current {
-    color: #15803d;
+    color: var(--current-status-color);
 }
 
 .database-status.is-dirty {
-    color: #b91c1c;
+    color: var(--dirty-status-color);
     font-weight: 650;
 }
 
 .database-status.is-unavailable {
-    color: #64748b;
+    color: var(--unavailable-status-color);
 }
 
 button:hover {
-    background: #1d4ed8;
+    background: var(--button-hover-color);
 }
 
 button:disabled {
@@ -108,12 +141,12 @@ button:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 a:focus-visible {
-    outline: 3px solid #93c5fd;
+    outline: 3px solid var(--focus-color);
     outline-offset: 2px;
 }
 
 #error-message {
-    color: #b91c1c;
+    color: var(--error-color);
 }
 
 #error-message:empty {
@@ -125,9 +158,9 @@ a:focus-visible {
     margin: 0;
     padding: 1rem;
     overflow-x: auto;
-    border: 1px solid #dbe3ed;
+    border: 1px solid var(--preview-border-color);
     border-radius: 0.5rem;
-    background: #fff;
+    background: var(--surface-color);
 }
 
 #mermaid-pre svg {

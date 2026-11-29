@@ -4,6 +4,7 @@ const MERMAID_PRE = document.getElementById('mermaid-pre');
 const INCLUDE_CONSTRAINT_NAMES = document.getElementById('include-constraint-names');
 const DIRECTION_TOP_TO_BOTTOM = document.getElementById('direction-top-to-bottom');
 const LAYOUT_SELECT = document.getElementById('layout-select');
+const SYSTEM_COLOR_SCHEME = window.matchMedia('(prefers-color-scheme: dark)');
 const MERMAID_CONTROLS = [
     MERMAID_SOURCE_TEXTAREA,
     INCLUDE_CONSTRAINT_NAMES,
@@ -13,7 +14,8 @@ const MERMAID_CONTROLS = [
 
 let downloadUrl = null;
 
-mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', layout: 'dagre' });
+initializeMermaid();
+SYSTEM_COLOR_SCHEME.addEventListener('change', updateMermaidTheme);
 MERMAID_SOURCE_TEXTAREA.addEventListener('change', renderMermaidSourceFromEditor);
 
 /**
@@ -149,6 +151,30 @@ async function renderMermaidSourceFromEditor() {
     }
     finally {
         setMermaidBusyState(false);
+    }
+}
+
+/**
+ * Initialize Mermaid with the system color scheme.
+ * @returns {void}
+ */
+function initializeMermaid() {
+    mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        layout: 'dagre',
+        theme: SYSTEM_COLOR_SCHEME.matches ? 'dark' : 'mermaid'
+    });
+}
+
+/**
+ * Update Mermaid's theme when the system color scheme changes.
+ * @returns {void}
+ */
+function updateMermaidTheme() {
+    initializeMermaid();
+    if (MERMAID_PRE.querySelector('svg') !== null) {
+        void renderMermaidSourceFromEditor();
     }
 }
 

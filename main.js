@@ -1,7 +1,9 @@
+(function () {
+'use strict';
+
 const CONSTRAINTS_TEXTAREA = document.getElementById('constraints-textarea');
 const PARSE_DATABASE_BUTTON = document.getElementById('parse-database-button');
 const RUN_FRONTEND_BUTTON = document.getElementById('run-frontend-button');
-const ERROR_MESSAGE = document.getElementById('error-message');
 const DATABASE_STATUS = document.getElementById('database-status');
 
 /** @type {?Database} */
@@ -10,7 +12,7 @@ let database = null;
 let lastParseTime = null;
 
 PARSE_DATABASE_BUTTON.addEventListener('click', parseDatabase);
-RUN_FRONTEND_BUTTON.addEventListener('click', () => runFrontend(renderMermaidFrontend));
+RUN_FRONTEND_BUTTON.addEventListener('click', () => runFrontend(SQLVMermaidFrontend.renderMermaidFrontend));
 CONSTRAINTS_TEXTAREA.addEventListener('change', updateDatabaseStatus);
 
 /**
@@ -23,11 +25,11 @@ async function parseDatabase() {
     database = null;
     updateDatabaseStatus();
     try {
-        ERROR_MESSAGE.textContent = '';
-        database = await buildDatabase(CONSTRAINTS_TEXTAREA.value);
+        SQLVUtils.clearErrorMessage();
+        database = await SQLVDatabase.buildDatabase(CONSTRAINTS_TEXTAREA.value);
     }
     catch (error) {
-        showError(error);
+        SQLVUtils.showError(error);
     }
     finally {
         updateDatabaseStatus();
@@ -42,17 +44,17 @@ async function parseDatabase() {
  */
 async function runFrontend(frontend) {
     if (database === null) {
-        ERROR_MESSAGE.textContent = 'Parse the CSV before running a frontend.';
+        SQLVUtils.showError('Parse the CSV before running a frontend.');
         return;
     }
 
     setBusyState(true, 'frontend');
     try {
-        ERROR_MESSAGE.textContent = '';
+        SQLVUtils.clearErrorMessage();
         await frontend(database);
     }
     catch (error) {
-        showError(error);
+        SQLVUtils.showError(error);
     }
     finally {
         setBusyState(false);
@@ -75,7 +77,7 @@ function updateDatabaseStatus() {
         return;
     }
 
-    const isDirty = hashCSV(CONSTRAINTS_TEXTAREA.value) !== database.csvHash;
+    const isDirty = SQLVUtils.hashCSV(CONSTRAINTS_TEXTAREA.value) !== database.csvHash;
     const comparison = isDirty
         ? 'Current CSV differs from the parsed database.'
         : 'Current CSV matches the parsed database.';
@@ -99,23 +101,6 @@ function setDatabaseStatus(text, state) {
 }
 
 /**
- * Display an operation error.
- * @param {?} error error to display
- * @returns {void}
- */
-function showError(error) {
-    ERROR_MESSAGE.textContent = error instanceof Error ? error.message : String(error);
-}
-
-/**
- * Clear the shared error message.
- * @returns {void}
- */
-function clearErrorMessage() {
-    ERROR_MESSAGE.textContent = '';
-}
-
-/**
  * Disable controls while parsing or running a frontend.
  * @param {!boolean} isBusy whether an operation is active
  * @param {?('parse' | 'frontend')} [operation] operation currently in progress
@@ -129,3 +114,4 @@ function setBusyState(isBusy, operation) {
     RUN_FRONTEND_BUTTON.textContent = isBusy && operation === 'frontend' ? 'Running frontend...' : 'Run frontend';
     document.querySelector('main').setAttribute('aria-busy', String(isBusy));
 }
+})();

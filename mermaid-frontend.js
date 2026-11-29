@@ -1,3 +1,6 @@
+var SQLVMermaidFrontend = (function () {
+'use strict';
+
 const MERMAID_SOURCE_TEXTAREA = document.getElementById('mermaid-source');
 const DOWNLOAD_LINK = document.getElementById('download-link');
 const MERMAID_PRE = document.getElementById('mermaid-pre');
@@ -34,7 +37,7 @@ async function buildMermaid(database, includeConstraintNames, direction, layout)
     let processedTables = 0;
     for (const tableName of database.tables.keys()) {
         if (processedTables > 0 && processedTables % 500 === 0) {
-            await yieldToBrowser();
+            await SQLVUtils.yieldToBrowser();
         }
         const baseId = safeMermaidMemberName(tableName);
         let tableId = baseId;
@@ -59,7 +62,7 @@ async function buildMermaid(database, includeConstraintNames, direction, layout)
     processedTables = 0;
     for (const [tableName, table] of database.tables) {
         if (processedTables > 0 && processedTables % 250 === 0) {
-            await yieldToBrowser();
+            await SQLVUtils.yieldToBrowser();
         }
         const id = tableIds.get(tableName);
         /** @type {!Record<!string, !string>} */
@@ -67,7 +70,7 @@ async function buildMermaid(database, includeConstraintNames, direction, layout)
         let processedFields = 0;
         for (const field of table.fields.values()) {
             if (processedFields > 0 && processedFields % 500 === 0) {
-                await yieldToBrowser();
+                await SQLVUtils.yieldToBrowser();
             }
             tableData[field.name] = field.constraintTypes.map((type) => type.toUpperCase()).join(', ');
             processedFields += 1;
@@ -84,7 +87,7 @@ async function buildMermaid(database, includeConstraintNames, direction, layout)
     }
     for (let i = 0; i < database.relationships.length; i += 1) {
         if (i > 0 && i % 500 === 0) {
-            await yieldToBrowser();
+            await SQLVUtils.yieldToBrowser();
         }
         const relationship = database.relationships[i];
         const parentId = tableIds.get(relationship.pkTable.name);
@@ -142,12 +145,12 @@ async function renderMermaidSource() {
  */
 async function renderMermaidSourceFromEditor() {
     setMermaidBusyState(true);
-    clearErrorMessage();
+    SQLVUtils.clearErrorMessage();
     try {
         await renderMermaidSource();
     }
     catch (error) {
-        showError(error);
+        SQLVUtils.showError(error);
     }
     finally {
         setMermaidBusyState(false);
@@ -249,3 +252,6 @@ function clearMermaidOutput() {
         downloadUrl = null;
     }
 }
+
+return Object.freeze({ renderMermaidFrontend });
+})();

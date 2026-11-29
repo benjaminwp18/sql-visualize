@@ -1,3 +1,6 @@
+var SQLVDatabase = (function () {
+'use strict';
+
 /**
  * Parse CSV text into rows, supporting escaped quotes and quoted commas.
  * @param {!string} text CSV text to parse
@@ -12,7 +15,7 @@ async function parseCSV(text) {
 
     for (let index = 0; index < text.length; index += 1) {
         if (index > 0 && index % 32768 === 0) {
-            await yieldToBrowser();
+            await SQLVUtils.yieldToBrowser();
         }
         const character = text[index];
 
@@ -189,7 +192,7 @@ class Database {
  * @returns {!Promise<!Database>} database parsed from the CSV
  */
 async function buildDatabase(csvText) {
-    const csvHash = hashCSV(csvText);
+    const csvHash = SQLVUtils.hashCSV(csvText);
     const rows = await parseCSV(csvText);
     if (rows.length === 0) {
         throw new Error('Enter a CSV header and at least one constraint row.');
@@ -214,7 +217,7 @@ async function buildDatabase(csvText) {
 
     for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
         if (rowIndex > 1 && rowIndex % 500 === 0) {
-            await yieldToBrowser();
+            await SQLVUtils.yieldToBrowser();
         }
         const row = rows[rowIndex];
         if (row.length !== headers.length) {
@@ -245,31 +248,5 @@ async function buildDatabase(csvText) {
     return database;
 }
 
-/**
- * Calculate a 53-bit non-cryptographic hash of CSV text.
- * @param {!string} csvText csv text to hash
- * @returns {!number} hash value
- */
-function hashCSV(csvText) {
-    let firstHash = 0xdeadbeef ^ csvText.length;
-    let secondHash = 0x41c6ce57 ^ csvText.length;
-    for (let index = 0; index < csvText.length; index += 1) {
-        const character = csvText.charCodeAt(index);
-        firstHash = Math.imul(firstHash ^ character, 2654435761);
-        secondHash = Math.imul(secondHash ^ character, 1597334677);
-    }
-
-    firstHash = Math.imul(firstHash ^ (firstHash >>> 16), 2246822507)
-        ^ Math.imul(secondHash ^ (secondHash >>> 13), 3266489909);
-    secondHash = Math.imul(secondHash ^ (secondHash >>> 16), 2246822507)
-        ^ Math.imul(firstHash ^ (firstHash >>> 13), 3266489909);
-    return 4294967296 * (2097151 & secondHash) + (firstHash >>> 0);
-}
-
-/**
- * Yield to the browser so pending UI updates and input state can be painted.
- * @returns {!Promise<void>} resolves on the next timer task
- */
-function yieldToBrowser() {
-    return new Promise((resolve) => setTimeout(resolve, 0));
-}
+return Object.freeze({ buildDatabase });
+})();

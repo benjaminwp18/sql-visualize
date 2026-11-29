@@ -66,6 +66,29 @@ button {
     cursor: pointer;
 }
 
+.parse-database-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.database-status {
+    margin: 1rem 0 0;
+}
+
+.database-status.is-current {
+    color: #15803d;
+}
+
+.database-status.is-dirty {
+    color: #b91c1c;
+    font-weight: 650;
+}
+
+.database-status.is-unavailable {
+    color: #64748b;
+}
+
 button:hover {
     background: #1d4ed8;
 }
@@ -115,5 +138,9 @@ a:focus-visible {
 @media (max-width: 600px) {
     body {
         padding: 1.25rem 0.75rem;
+    }
+
+    .parse-database-controls {
+        flex-wrap: wrap;
     }
 }

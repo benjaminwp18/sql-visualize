@@ -2,12 +2,16 @@ const CONSTRAINTS_TEXTAREA = document.getElementById('constraints-textarea');
 const PARSE_DATABASE_BUTTON = document.getElementById('parse-database-button');
 const RUN_FRONTEND_BUTTON = document.getElementById('run-frontend-button');
 const ERROR_MESSAGE = document.getElementById('error-message');
+const DATABASE_STATUS = document.getElementById('database-status');
 
+/** @type {?Database} */
 let database = null;
+/** @type {?Date} */
+let lastParseTime = null;
 
 PARSE_DATABASE_BUTTON.addEventListener('click', parseDatabase);
 RUN_FRONTEND_BUTTON.addEventListener('click', () => runFrontend(renderMermaidFrontend));
-CONSTRAINTS_TEXTAREA.addEventListener('input', invalidateDatabase);
+CONSTRAINTS_TEXTAREA.addEventListener('change', updateDatabaseStatus);
 
 /**
  * Parse the current CSV and store the resulting database.
@@ -15,15 +19,18 @@ CONSTRAINTS_TEXTAREA.addEventListener('input', invalidateDatabase);
  */
 async function parseDatabase() {
     setBusyState(true, 'parse');
+    lastParseTime = new Date();
+    database = null;
+    updateDatabaseStatus();
     try {
         ERROR_MESSAGE.textContent = '';
-        database = null;
         database = await buildDatabase(CONSTRAINTS_TEXTAREA.value);
     }
     catch (error) {
         showError(error);
     }
     finally {
+        updateDatabaseStatus();
         setBusyState(false);
     }
 }
@@ -53,13 +60,42 @@ async function runFrontend(frontend) {
 }
 
 /**
- * Invalidate the parsed database when its CSV source changes.
+ * Update the database status when the CSV text changes.
  * @returns {void}
  */
-function invalidateDatabase() {
-    database = null;
-    RUN_FRONTEND_BUTTON.disabled = true;
-    ERROR_MESSAGE.textContent = '';
+function updateDatabaseStatus() {
+    if (lastParseTime === null) {
+        setDatabaseStatus('No CSV has been parsed.', 'unavailable');
+        return;
+    }
+
+    const timestamp = `Last parse run locally at ${lastParseTime.toLocaleString()}.`;
+    if (database === null) {
+        setDatabaseStatus(`${timestamp} No database is available.`, 'unavailable');
+        return;
+    }
+
+    const isDirty = hashCSV(CONSTRAINTS_TEXTAREA.value) !== database.csvHash;
+    const comparison = isDirty
+        ? 'Current CSV differs from the parsed database.'
+        : 'Current CSV matches the parsed database.';
+    setDatabaseStatus(
+        `${timestamp} ${comparison}`,
+        isDirty ? 'dirty' : 'current'
+    );
+}
+
+/**
+ * Update database status text and state classes.
+ * @param {!string} text status message
+ * @param {!('current' | 'dirty' | 'unavailable')} state database status
+ * @returns {void}
+ */
+function setDatabaseStatus(text, state) {
+    DATABASE_STATUS.textContent = text;
+    DATABASE_STATUS.classList.toggle('is-current', state === 'current');
+    DATABASE_STATUS.classList.toggle('is-dirty', state === 'dirty');
+    DATABASE_STATUS.classList.toggle('is-unavailable', state === 'unavailable');
 }
 
 /**

@@ -156,7 +156,12 @@ class Relationship {
  * Store tables and relationships parsed from the constraint data.
  */
 class Database {
-    constructor() {
+    /**
+     * @param {!number} csvHash hash of the source csv
+     */
+    constructor(csvHash) {
+        /** @type {!number} */
+        this.csvHash = csvHash;
         /** @type {!Map<!string, !Table>} */
         this.tables = new Map();
         /** @type {!Array<!Relationship>} */
@@ -184,6 +189,7 @@ class Database {
  * @returns {!Promise<!Database>} database parsed from the CSV
  */
 async function buildDatabase(csvText) {
+    const csvHash = hashCSV(csvText);
     const rows = await parseCSV(csvText);
     if (rows.length === 0) {
         throw new Error('Enter a CSV header and at least one constraint row.');
@@ -204,7 +210,7 @@ async function buildDatabase(csvText) {
         throw new Error(`Missing CSV header${missingHeaders.length > 1 ? 's' : ''}: ${missingHeaders.join(', ')}.`);
     }
 
-    const database = new Database();
+    const database = new Database(csvHash);
 
     for (let rowIndex = 1; rowIndex < rows.length; rowIndex += 1) {
         if (rowIndex > 1 && rowIndex % 500 === 0) {
@@ -237,6 +243,27 @@ async function buildDatabase(csvText) {
     }
 
     return database;
+}
+
+/**
+ * Calculate a 53-bit non-cryptographic hash of CSV text.
+ * @param {!string} csvText csv text to hash
+ * @returns {!number} hash value
+ */
+function hashCSV(csvText) {
+    let firstHash = 0xdeadbeef ^ csvText.length;
+    let secondHash = 0x41c6ce57 ^ csvText.length;
+    for (let index = 0; index < csvText.length; index += 1) {
+        const character = csvText.charCodeAt(index);
+        firstHash = Math.imul(firstHash ^ character, 2654435761);
+        secondHash = Math.imul(secondHash ^ character, 1597334677);
+    }
+
+    firstHash = Math.imul(firstHash ^ (firstHash >>> 16), 2246822507)
+        ^ Math.imul(secondHash ^ (secondHash >>> 13), 3266489909);
+    secondHash = Math.imul(secondHash ^ (secondHash >>> 16), 2246822507)
+        ^ Math.imul(firstHash ^ (firstHash >>> 13), 3266489909);
+    return 4294967296 * (2097151 & secondHash) + (firstHash >>> 0);
 }
 
 /**

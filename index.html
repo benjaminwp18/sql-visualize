@@ -13,7 +13,10 @@
 USER_ID,USER_FILES,SCHEMA1,USERS,IDENTITY,CONSTRAINT1
 FILE_ID,USER_FILES,SCHEMA1,FILES,IDENTITY,CONSTRAINT2
 FILE_ID,FILE_PERMS,SCHEMA1,FILES,IDENTITY,CONSTRAINT3</textarea>
-            <button id="parse-database-button" type="button" aria-live="polite">Parse CSV</button>
+            <div class="parse-database-controls">
+                <button id="parse-database-button" type="button" aria-live="polite">Parse CSV</button>
+                <p id="database-status" class="database-status is-unavailable" role="status" aria-live="polite">Parse CSV has not been run.</p>
+            </div>
             <label>
                 <input id="include-constraint-names" type="checkbox">
                 Include constraint names on relationships

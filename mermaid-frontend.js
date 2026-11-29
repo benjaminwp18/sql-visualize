@@ -17,17 +17,17 @@ mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', layout: 'dagre
 MERMAID_SOURCE_TEXTAREA.addEventListener('change', renderMermaidSourceFromEditor);
 
 /**
- * Converts structured database data into a Mermaid use-case diagram.
- * @param {Database} database Structured tables, fields, and relationships.
- * @param {boolean} includeConstraintNames Whether to label relationships with constraint names.
- * @param {'TB' | 'LR'} direction Mermaid diagram direction.
- * @param {'dagre' | 'elk'} layout Mermaid layout engine.
- * @returns {Promise<string>} Mermaid diagram source.
+ * Convert structured database data into a Mermaid use-case diagram.
+ * @param {!Database} database database to visualize
+ * @param {!boolean} includeConstraintNames whether to label relationships with constraint names
+ * @param {!('TB' | 'LR')} direction diagram flow direction
+ * @param {!('dagre' | 'elk')} layout mermaid layout engine
+ * @returns {!Promise<!string>} mermaid diagram source
  */
 async function buildMermaid(database, includeConstraintNames, direction, layout) {
-    /** @type {Map<string, string>} */
+    /** @type {!Map<!string, !string>} */
     const tableIds = new Map();
-    /** @type {Set<string>} */
+    /** @type {!Set<!string>} */
     const usedTableIds = new Set();
     let processedTables = 0;
     for (const tableName of database.tables.keys()) {
@@ -60,7 +60,7 @@ async function buildMermaid(database, includeConstraintNames, direction, layout)
             await yieldToBrowser();
         }
         const id = tableIds.get(tableName);
-        /** @type {Record<string, string>} */
+        /** @type {!Record<!string, !string>} */
         const tableData = {};
         let processedFields = 0;
         for (const field of table.fields.values()) {
@@ -87,7 +87,7 @@ async function buildMermaid(database, includeConstraintNames, direction, layout)
         const relationship = database.relationships[i];
         const parentId = tableIds.get(relationship.pkTable.name);
         const childId = tableIds.get(relationship.fkTable.name);
-        if (includeConstraintNames && relationship.name) {
+        if (includeConstraintNames && relationship.name !== '') {
             lines.push(`${parentId} -- "${safeMermaidMemberName(relationship.name)}" --> ${childId}`);
         }
         else {
@@ -99,9 +99,9 @@ async function buildMermaid(database, includeConstraintNames, direction, layout)
 }
 
 /**
- * Renders the parsed database using Mermaid.
- * @param {Database} database Database to visualize.
- * @returns {Promise<void>} Resolves after Mermaid finishes rendering.
+ * Render the parsed database using Mermaid.
+ * @param {!Database} database database to visualize
+ * @returns {!Promise<void>} resolves after mermaid finishes rendering
  */
 async function renderMermaidFrontend(database) {
     setMermaidBusyState(true);
@@ -123,8 +123,8 @@ async function renderMermaidFrontend(database) {
 }
 
 /**
- * Renders the Mermaid source currently in the editor.
- * @returns {Promise<void>} Resolves after Mermaid finishes rendering.
+ * Render the Mermaid source currently in the editor.
+ * @returns {!Promise<void>} resolves after mermaid finishes rendering
  */
 async function renderMermaidSource() {
     clearMermaidOutput();
@@ -135,8 +135,8 @@ async function renderMermaidSource() {
 }
 
 /**
- * Renders Mermaid source after it is edited directly.
- * @returns {Promise<void>} Resolves after Mermaid finishes rendering.
+ * Render Mermaid source after it is edited directly.
+ * @returns {!Promise<void>} resolves after Mermaid finishes rendering
  */
 async function renderMermaidSourceFromEditor() {
     setMermaidBusyState(true);
@@ -153,8 +153,8 @@ async function renderMermaidSourceFromEditor() {
 }
 
 /**
- * Disables Mermaid controls during rendering.
- * @param {boolean} isBusy Whether Mermaid is rendering.
+ * Disable Mermaid controls during rendering.
+ * @param {!boolean} isBusy whether mermaid is rendering
  * @returns {void}
  */
 function setMermaidBusyState(isBusy) {
@@ -164,12 +164,12 @@ function setMermaidBusyState(isBusy) {
 }
 
 /**
- * Creates a download URL for the currently rendered SVG.
+ * Create a download URL for the currently rendered SVG.
  * @returns {void}
  */
 function updateDownloadLink() {
     const svg = MERMAID_PRE.querySelector('svg');
-    if (!svg) {
+    if (svg === null) {
         return;
     }
 
@@ -189,9 +189,9 @@ function updateDownloadLink() {
 }
 
 /**
- * Converts a name to a Mermaid identifier.
- * @param {string} name Original member name.
- * @returns {string} Mermaid-safe identifier.
+ * Convert a name to a Mermaid identifier.
+ * @param {!string} name original member name
+ * @returns {!string} mermaid-safe identifier
  */
 function safeMermaidMemberName(name) {
     const identifier = name.replace(/[^A-Za-z0-9_]/g, '_') || '_';
@@ -199,7 +199,7 @@ function safeMermaidMemberName(name) {
 }
 
 /**
- * Removes temporary Mermaid render nodes left outside the preview element.
+ * Remove temporary Mermaid render nodes left outside the preview element.
  * @returns {void}
  */
 function clearMermaidArtifacts() {
@@ -209,7 +209,7 @@ function clearMermaidArtifacts() {
 }
 
 /**
- * Clears Mermaid output and disables its download link.
+ * Clear Mermaid output and disable its download link.
  * @returns {void}
  */
 function clearMermaidOutput() {

@@ -1,7 +1,7 @@
 /**
- * Parses CSV text into rows, supporting escaped quotes and quoted commas.
- * @param {string} text CSV content.
- * @returns {Promise<string[][]>} Parsed rows with surrounding whitespace trimmed.
+ * Parse CSV text into rows, supporting escaped quotes and quoted commas.
+ * @param {!string} text CSV text to parse
+ * @returns {!Promise<!Array<!Array<!string>>>} parsed rows with surrounding whitespace trimmed
  */
 async function parseCSV(text) {
     const rows = [];
@@ -86,19 +86,19 @@ async function parseCSV(text) {
 
 class Field {
     /**
-     * @param {string} name Field name.
-     * @param {string} type Field datatype.
-     * @param {ConstraintType[]} [constraintTypes] What kinds of constraints this field has.
+     * @param {!string} name the name of the field
+     * @param {!string} type field datatype
+     * @param {?Array<!ConstraintType>} [constraintTypes] constraint roles assigned to the field
      */
     constructor(name, type, constraintTypes = []) {
         this.name = name;
         this.type = type;
-        this.constraintTypes = [...constraintTypes];
+        this.constraintTypes = [...(constraintTypes ?? [])];
     }
 
     /**
-     * Adds a constraint role unless it is already present.
-     * @param {ConstraintType} constraintType Constraint role to add.
+     * Add a constraint role unless it is already present.
+     * @param {!ConstraintType} constraintType role to add
      * @returns {void}
      */
     addConstraintType(constraintType) {
@@ -110,23 +110,23 @@ class Field {
 
 class Table {
     /**
-     * @param {string} name Table name.
-     * @param {Map<string, Field>} [fields] Starting fields.
+     * @param {!string} name the name of the table
+     * @param {?Map<!string, !Field>} [fields] initial fields indexed by name
      */
     constructor(name, fields = new Map()) {
         this.name = name;
-        this.fields = new Map(fields);
+        this.fields = new Map(fields ?? []);
     }
 
     /**
-     * Gets or creates a field and adds its constraint role.
-     * @param {string} name Field name.
-     * @param {ConstraintType} constraintType Constraint role to add.
-     * @returns {Field} The table field.
+     * Get or create a field and add its constraint role.
+     * @param {!string} name the name of the field to add/get
+     * @param {!ConstraintType} constraintType role to add
+     * @returns {!Field} field with the constraint role
      */
-    addField(name, constraintType) {
+    getOrAddField(name, constraintType) {
         let field = this.fields.get(name);
-        if (!field) {
+        if (field === undefined) {
             field = new Field(name, '');
             this.fields.set(name, field);
         }
@@ -137,11 +137,11 @@ class Table {
 
 class Relationship {
     /**
-     * @param {string} name Constraint name.
-     * @param {Field} fkField Foreign-key field.
-     * @param {Table} fkTable Table containing the foreign key.
-     * @param {Field} pkField Referenced primary-key field.
-     * @param {Table} pkTable Table containing the primary key.
+     * @param {!string} name foreign-key constraint name
+     * @param {!Field} fkField foreign-key field
+     * @param {!Table} fkTable table containing the foreign key
+     * @param {!Field} pkField referenced primary-key field
+     * @param {!Table} pkTable table containing the primary key
      */
     constructor(name, fkField, fkTable, pkField, pkTable) {
         this.name = name;
@@ -153,24 +153,24 @@ class Relationship {
 }
 
 /**
- * Stores the tables and relationships parsed from the constraint data.
+ * Store tables and relationships parsed from the constraint data.
  */
 class Database {
     constructor() {
-        /** @type {Map<string, Table>} */
+        /** @type {!Map<!string, !Table>} */
         this.tables = new Map();
-        /** @type {Relationship[]} */
+        /** @type {!Array<!Relationship>} */
         this.relationships = [];
     }
 
     /**
-     * Gets or creates a table in the database.
-     * @param {string} name Table name.
-     * @returns {Table} The table.
+     * Get or create a table in the database.
+     * @param {!string} name the name of the table to get or create
+     * @returns {!Table} table registered in the database
      */
-    getOrCreateTable(name) {
+    getOrAddTable(name) {
         let table = this.tables.get(name);
-        if (!table) {
+        if (table === undefined) {
             table = new Table(name);
             this.tables.set(name, table);
         }
@@ -179,9 +179,9 @@ class Database {
 }
 
 /**
- * Creates structured tables, fields, and relationships from foreign-key CSV data.
- * @param {string} csvText CSV content, including its header row.
- * @returns {Promise<Database>} Parsed database structure.
+ * Create structured tables, fields, and relationships from foreign-key CSV data.
+ * @param {!string} csvText the CSV string to parse
+ * @returns {!Promise<!Database>} database parsed from the CSV
  */
 async function buildDatabase(csvText) {
     const rows = await parseCSV(csvText);
@@ -221,14 +221,14 @@ async function buildDatabase(csvText) {
         const parentColumn = row[indexes.get('PARENT_COLUMN')];
         const constraintName = row[indexes.get('FK_CONSTRAINT_NAME')];
 
-        if (!childTable || !parentTable || !foreignKeyColumn || !parentColumn) {
+        if (childTable === '' || parentTable === '' || foreignKeyColumn === '' || parentColumn === '') {
             throw new Error(`Row ${rowIndex + 1} must include child/parent tables and columns.`);
         }
 
-        const fkTable = database.getOrCreateTable(childTable);
-        const fkField = fkTable.addField(foreignKeyColumn, 'fk');
-        const pkTable = database.getOrCreateTable(parentTable);
-        const pkField = pkTable.addField(parentColumn, 'pk');
+        const fkTable = database.getOrAddTable(childTable);
+        const fkField = fkTable.getOrAddField(foreignKeyColumn, 'fk');
+        const pkTable = database.getOrAddTable(parentTable);
+        const pkField = pkTable.getOrAddField(parentColumn, 'pk');
         database.relationships.push(new Relationship(constraintName, fkField, fkTable, pkField, pkTable));
     }
 
@@ -240,8 +240,8 @@ async function buildDatabase(csvText) {
 }
 
 /**
- * Yields to the browser so pending UI updates and input state can be painted.
- * @returns {Promise<void>} Resolves on the next timer task.
+ * Yield to the browser so pending UI updates and input state can be painted.
+ * @returns {!Promise<void>} resolves on the next timer task
  */
 function yieldToBrowser() {
     return new Promise((resolve) => setTimeout(resolve, 0));

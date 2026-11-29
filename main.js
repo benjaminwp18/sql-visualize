@@ -10,8 +10,8 @@ RUN_FRONTEND_BUTTON.addEventListener('click', () => runFrontend(renderMermaidFro
 CONSTRAINTS_TEXTAREA.addEventListener('input', invalidateDatabase);
 
 /**
- * Parses the current CSV and stores the resulting database.
- * @returns {Promise<void>} Resolves after parsing the CSV.
+ * Parse the current CSV and store the resulting database.
+ * @returns {!Promise<void>} resolves after parsing the csv
  */
 async function parseDatabase() {
     setBusyState(true, 'parse');
@@ -29,9 +29,9 @@ async function parseDatabase() {
 }
 
 /**
- * Runs a visualizer frontend with the previously parsed database.
- * @param {(database: Database) => Promise<void>} frontend Frontend renderer.
- * @returns {Promise<void>} Resolves after the frontend finishes.
+ * Run a visualizer frontend with the previously parsed database.
+ * @param {(database: !Database) => !Promise<void>} frontend frontend renderer
+ * @returns {!Promise<void>} resolves after the frontend finishes
  */
 async function runFrontend(frontend) {
     if (database === null) {
@@ -53,7 +53,7 @@ async function runFrontend(frontend) {
 }
 
 /**
- * Invalidates the parsed database when its CSV source changes.
+ * Invalidate the parsed database when its CSV source changes.
  * @returns {void}
  */
 function invalidateDatabase() {
@@ -63,8 +63,8 @@ function invalidateDatabase() {
 }
 
 /**
- * Displays an operation error.
- * @param {unknown} error Error to display.
+ * Display an operation error.
+ * @param {?} error error to display
  * @returns {void}
  */
 function showError(error) {
@@ -72,7 +72,7 @@ function showError(error) {
 }
 
 /**
- * Clears the shared error message.
+ * Clear the shared error message.
  * @returns {void}
  */
 function clearErrorMessage() {
@@ -80,9 +80,9 @@ function clearErrorMessage() {
 }
 
 /**
- * Disables controls while parsing or running a frontend.
- * @param {boolean} isBusy Whether an operation is active.
- * @param {'parse' | 'frontend'} [operation] Operation currently in progress.
+ * Disable controls while parsing or running a frontend.
+ * @param {!boolean} isBusy whether an operation is active
+ * @param {?('parse' | 'frontend')} [operation] operation currently in progress
  * @returns {void}
  */
 function setBusyState(isBusy, operation) {

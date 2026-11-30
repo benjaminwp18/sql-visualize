@@ -41,17 +41,47 @@ var SQLVGraphFrontend = (function () {
  * }} GraphComponent
  */
 
+/**
+ * @typedef {{
+ *     component: !GraphComponent,
+ *     localIndex: !Map<!number, !number>
+ * }} SimulationState
+ */
+
+/**
+ * @typedef {{
+ *     hitTarget: !SVGLineElement,
+ *     line: !SVGLineElement,
+ *     labels: !Array<!ConstraintLabelState>
+ * }} EdgeRenderState
+ */
+
+/**
+ * @typedef {{
+ *     element: !SVGGElement,
+ *     x: !number,
+ *     y: !number,
+ *     offset: !number
+ * }} ConstraintLabelState
+ */
+
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const GRAPH_CONTAINER = document.getElementById('graph-frontend');
 const GRAPH_SVG = document.getElementById('database-graph');
 const GRAPH_WORLD = document.getElementById('graph-world');
+const GRAPH_PLACEHOLDER = document.getElementById('graph-placeholder');
 const GRAPH_SELECTION = document.getElementById('graph-selection');
 const RESET_VIEW_BUTTON = document.getElementById('graph-reset-view');
+const LIVE_LAYOUT_CHECKBOX = document.getElementById('graph-live-layout');
+const SIMULATION_SPEED_SLIDER = document.getElementById('graph-simulation-speed');
+const SIMULATION_SPEED_OUTPUT = document.getElementById('graph-simulation-speed-value');
 const MAX_TABLE_LABEL_SCALE = 2;
-const MIN_CONSTRAINT_LABEL_ZOOM = 0.8;
+const MIN_CONSTRAINT_LABEL_ZOOM = 1.0;
 
 /** @type {?Array<!number>} */
 let initialViewBox = null;
+/** @type {?number} */
+let initialLabelScale = null;
 /** @type {?Element} */
 let selectedElement = null;
 /** @type {?Object} */
@@ -62,8 +92,18 @@ let renderedNodes = [];
 let renderedEdges = [];
 /** @type {!Array<{element: !SVGGElement, y: !number}>} */
 let tableLabelGroups = [];
-/** @type {!Array<{element: !SVGGElement, x: !number, y: !number}>} */
+/** @type {!Array<!ConstraintLabelState>} */
 let constraintLabelGroups = [];
+/** @type {!Array<!SimulationState>} */
+let simulationStates = [];
+/** @type {?number} */
+let liveSimulationFrame = null;
+/** @type {!number} */
+let simulationStepAccumulator = 0;
+/** @type {!Array<!SVGGElement>} */
+let nodeElements = [];
+/** @type {!Array<!EdgeRenderState>} */
+let edgeRenderStates = [];
 
 GRAPH_SVG.addEventListener('pointerdown', beginPan);
 GRAPH_SVG.addEventListener('pointermove', continuePan);
@@ -73,6 +113,11 @@ GRAPH_SVG.addEventListener('wheel', zoomAtPointer, { passive: false });
 GRAPH_SVG.addEventListener('click', selectFromClick);
 GRAPH_SVG.addEventListener('keydown', selectFromKeyboard);
 RESET_VIEW_BUTTON.addEventListener('click', resetView);
+LIVE_LAYOUT_CHECKBOX.addEventListener('change', updateLiveSimulation);
+SIMULATION_SPEED_SLIDER.addEventListener('input', updateSimulationSpeedLabel);
+window.addEventListener('resize', updateZoomDependentLabels);
+updateSimulationSpeedLabel();
+setGraphAvailability(false);
 
 /**
  * Render the database as a force-directed, interactive SVG graph.
@@ -80,26 +125,61 @@ RESET_VIEW_BUTTON.addEventListener('click', resetView);
  * @returns {!Promise<void>} resolves after layout and rendering finish
  */
 async function renderGraphFrontend(database) {
+    stopLiveSimulation();
+    simulationStates = [];
     GRAPH_CONTAINER.hidden = false;
-    GRAPH_WORLD.replaceChildren();
-    GRAPH_SELECTION.textContent = `Arranging ${database.tables.size} tables...`;
-    RESET_VIEW_BUTTON.disabled = true;
+    GRAPH_WORLD.replaceChildren(GRAPH_PLACEHOLDER);
+    GRAPH_PLACEHOLDER.textContent = `Arranging ${database.tables.size} tables...`;
+    GRAPH_SELECTION.textContent = 'Arranging the graph...';
+    setGraphAvailability(false);
     selectedElement = null;
     initialViewBox = null;
+    initialLabelScale = null;
     tableLabelGroups = [];
     constraintLabelGroups = [];
+    renderedNodes = [];
+    renderedEdges = [];
+    nodeElements = [];
+    edgeRenderStates = [];
 
-    const graph = createGraph(database);
-    const components = createComponents(graph.nodes, graph.edges);
-    initializePositions(components);
-    await simulateLayout(components);
+    try {
+        const graph = createGraph(database);
+        const components = createComponents(graph.nodes, graph.edges);
+        initializePositions(components);
+        const newSimulationStates = createSimulationStates(components);
+        await simulateLayout(newSimulationStates);
+        simulationStates = newSimulationStates;
 
-    renderedNodes = graph.nodes;
-    renderedEdges = graph.edges;
-    drawGraph(graph.nodes, graph.edges);
-    setInitialViewBox(graph.nodes, graph.edges);
-    GRAPH_SELECTION.textContent = 'Select a table or relationship to inspect it.';
-    RESET_VIEW_BUTTON.disabled = false;
+        GRAPH_WORLD.replaceChildren();
+        renderedNodes = graph.nodes;
+        renderedEdges = graph.edges;
+        drawGraph(graph.nodes, graph.edges);
+        setInitialViewBox(graph.nodes, graph.edges);
+        GRAPH_SELECTION.textContent = 'Select a table or relationship to inspect it.';
+        setGraphAvailability(true);
+        if (LIVE_LAYOUT_CHECKBOX.checked) {
+            startLiveSimulation();
+        }
+    }
+    catch (error) {
+        GRAPH_WORLD.replaceChildren(GRAPH_PLACEHOLDER);
+        GRAPH_PLACEHOLDER.textContent = 'Graph could not be loaded. See the error message above.';
+        GRAPH_SELECTION.textContent = 'The graph is unavailable until it can be loaded.';
+        throw error;
+    }
+}
+
+/**
+ * Enable or disable graph controls and pointer interactions.
+ * @param {!boolean} isAvailable whether graph rendering completed
+ * @returns {void}
+ */
+function setGraphAvailability(isAvailable) {
+    RESET_VIEW_BUTTON.disabled = !isAvailable;
+    LIVE_LAYOUT_CHECKBOX.disabled = !isAvailable;
+    SIMULATION_SPEED_SLIDER.disabled = !isAvailable;
+    GRAPH_SVG.setAttribute('aria-disabled', String(!isAvailable));
+    GRAPH_SVG.classList.toggle('is-disabled', !isAvailable);
 }
 
 /**
@@ -160,6 +240,12 @@ function createGraph(database) {
     }
 
     const edges = Array.from(edgesByKey.values());
+    for (const node of nodes) {
+        if (node.selfRelationships.length > 0) {
+            node.labelWidth = Math.max(52, (node.table.name.length + 2) * 7.5 + 20);
+            node.collisionRadius = Math.max(34, node.labelWidth / 2 + 12);
+        }
+    }
     for (const edge of edges) {
         edge.preferredLength = 180 + Math.min(180, (edge.relationships.length - 1) * 16);
     }
@@ -320,95 +406,221 @@ function initializePositions(components) {
 }
 
 /**
- * Relax the initial radial positions using link, repulsion, and collision forces.
+ * Prepare reusable simulation state for each connected component.
  * @param {!Array<!GraphComponent>} components graph components
- * @returns {!Promise<void>} resolves after the simulation finishes
+ * @returns {!Array<!SimulationState>} simulation state
  */
-async function simulateLayout(components) {
-    for (const component of components) {
-        const nodes = component.nodes;
+function createSimulationStates(components) {
+    return components.map((component) => ({
+        component,
+        localIndex: new Map(component.nodes.map((node, index) => [node.index, index]))
+    }));
+}
+
+/**
+ * Relax the radial layout using link, repulsion, and collision forces.
+ * @param {!Array<!SimulationState>} states graph simulation state
+ * @returns {!Promise<void>} resolves after the initial layout finishes
+ */
+async function simulateLayout(states) {
+    for (const state of states) {
+        const nodes = state.component.nodes;
         if (nodes.length < 2) {
             continue;
         }
 
-        const localIndex = new Map(nodes.map((node, index) => [node.index, index]));
         const iterations = Math.max(24, Math.min(160, Math.floor(20000 / nodes.length)));
         for (let iteration = 0; iteration < iterations; iteration += 1) {
-            const forces = nodes.map(() => ({ x: 0, y: 0 }));
             const cooling = 0.18 + 0.82 * (1 - iteration / iterations);
-
-            for (let leftIndex = 0; leftIndex < nodes.length; leftIndex += 1) {
-                const left = nodes[leftIndex];
-                for (let rightIndex = leftIndex + 1; rightIndex < nodes.length; rightIndex += 1) {
-                    const right = nodes[rightIndex];
-                    let dx = right.x - left.x;
-                    let dy = right.y - left.y;
-                    let distanceSquared = dx * dx + dy * dy;
-                    if (distanceSquared < 1) {
-                        dx = 1;
-                        dy = 0;
-                        distanceSquared = 1;
-                    }
-
-                    const distance = Math.sqrt(distanceSquared);
-                    const unitX = dx / distance;
-                    const unitY = dy / distance;
-                    const minDistance = left.collisionRadius + right.collisionRadius + 24;
-                    let force = Math.min(1.2, 2200 / (distanceSquared + 1));
-                    if (distance < minDistance) {
-                        force += (minDistance - distance) * 0.08;
-                    }
-
-                    forces[leftIndex].x -= unitX * force;
-                    forces[leftIndex].y -= unitY * force;
-                    forces[rightIndex].x += unitX * force;
-                    forces[rightIndex].y += unitY * force;
-                }
-            }
-
-            for (const edge of component.edges) {
-                const leftIndex = localIndex.get(edge.source.index);
-                const rightIndex = localIndex.get(edge.target.index);
-                const dx = edge.target.x - edge.source.x;
-                const dy = edge.target.y - edge.source.y;
-                const distance = Math.max(1, Math.hypot(dx, dy));
-                const force = (distance - edge.preferredLength) * 0.0045;
-                const unitX = dx / distance;
-                const unitY = dy / distance;
-                forces[leftIndex].x += unitX * force;
-                forces[leftIndex].y += unitY * force;
-                forces[rightIndex].x -= unitX * force;
-                forces[rightIndex].y -= unitY * force;
-            }
-
-            for (let index = 0; index < nodes.length; index += 1) {
-                const node = nodes[index];
-                if (node === component.root) {
-                    node.x = component.centerX;
-                    node.y = component.centerY;
-                    node.vx = 0;
-                    node.vy = 0;
-                    continue;
-                }
-
-                const dx = node.x - component.root.x;
-                const dy = node.y - component.root.y;
-                const distance = Math.max(1, Math.hypot(dx, dy));
-                const targetDistance = node.depth * 185;
-                const radialForce = (distance - targetDistance) * 0.0014;
-                forces[index].x -= (dx / distance) * radialForce;
-                forces[index].y -= (dy / distance) * radialForce;
-                node.vx = (node.vx + forces[index].x * cooling) * 0.78;
-                node.vy = (node.vy + forces[index].y * cooling) * 0.78;
-                node.x += node.vx;
-                node.y += node.vy;
-            }
-
+            applySimulationStep(state, cooling);
             if (iteration % 8 === 7) {
                 await SQLVUtils.yieldToBrowser();
             }
         }
     }
+}
+
+/**
+ * Advance one simulation step for a connected component.
+ * @param {!SimulationState} state component and node lookup
+ * @param {!number} cooling force multiplier
+ * @param {!number} [velocityRetention=0.78] fraction of prior velocity to retain
+ * @returns {void}
+ */
+function applySimulationStep(state, cooling, velocityRetention = 0.78) {
+    const component = state.component;
+    const nodes = component.nodes;
+    const forces = nodes.map(() => ({ x: 0, y: 0 }));
+
+    for (let leftIndex = 0; leftIndex < nodes.length; leftIndex += 1) {
+        const left = nodes[leftIndex];
+        for (let rightIndex = leftIndex + 1; rightIndex < nodes.length; rightIndex += 1) {
+            const right = nodes[rightIndex];
+            let dx = right.x - left.x;
+            let dy = right.y - left.y;
+            let distanceSquared = dx * dx + dy * dy;
+            if (distanceSquared < 1) {
+                dx = 1;
+                dy = 0;
+                distanceSquared = 1;
+            }
+
+            const distance = Math.sqrt(distanceSquared);
+            const unitX = dx / distance;
+            const unitY = dy / distance;
+            const minDistance = left.collisionRadius + right.collisionRadius + 24;
+            let force = Math.min(1.2, 2200 / (distanceSquared + 1));
+            if (distance < minDistance) {
+                force += (minDistance - distance) * 0.08;
+            }
+
+            forces[leftIndex].x -= unitX * force;
+            forces[leftIndex].y -= unitY * force;
+            forces[rightIndex].x += unitX * force;
+            forces[rightIndex].y += unitY * force;
+        }
+    }
+
+    for (const edge of component.edges) {
+        const leftIndex = state.localIndex.get(edge.source.index);
+        const rightIndex = state.localIndex.get(edge.target.index);
+        const dx = edge.target.x - edge.source.x;
+        const dy = edge.target.y - edge.source.y;
+        const distance = Math.max(1, Math.hypot(dx, dy));
+        const force = (distance - edge.preferredLength) * 0.0045;
+        const unitX = dx / distance;
+        const unitY = dy / distance;
+        forces[leftIndex].x += unitX * force;
+        forces[leftIndex].y += unitY * force;
+        forces[rightIndex].x -= unitX * force;
+        forces[rightIndex].y -= unitY * force;
+    }
+
+    for (let index = 0; index < nodes.length; index += 1) {
+        const node = nodes[index];
+        if (node === component.root) {
+            node.x = component.centerX;
+            node.y = component.centerY;
+            node.vx = 0;
+            node.vy = 0;
+            continue;
+        }
+
+        const dx = node.x - component.root.x;
+        const dy = node.y - component.root.y;
+        const distance = Math.max(1, Math.hypot(dx, dy));
+        const targetDistance = node.depth * 185;
+        const radialForce = (distance - targetDistance) * 0.0014;
+        forces[index].x -= (dx / distance) * radialForce;
+        forces[index].y -= (dy / distance) * radialForce;
+        node.vx = (node.vx + forces[index].x * cooling) * velocityRetention;
+        node.vy = (node.vy + forces[index].y * cooling) * velocityRetention;
+        node.x += node.vx;
+        node.y += node.vy;
+    }
+}
+
+/**
+ * Start or stop the continuous simulation based on the checkbox.
+ * @returns {void}
+ */
+function updateLiveSimulation() {
+    if (LIVE_LAYOUT_CHECKBOX.checked) {
+        startLiveSimulation();
+    }
+    else {
+        stopLiveSimulation();
+    }
+}
+
+/**
+ * Keep the speed readout in sync with the slider.
+ * @returns {void}
+ */
+function updateSimulationSpeedLabel() {
+    SIMULATION_SPEED_OUTPUT.value = `${SIMULATION_SPEED_SLIDER.value}x`;
+}
+
+/**
+ * Schedule continuous layout steps while live simulation is enabled.
+ * @returns {void}
+ */
+function startLiveSimulation() {
+    if (
+        !LIVE_LAYOUT_CHECKBOX.checked
+        || simulationStates.length === 0
+        || liveSimulationFrame !== null
+        || !simulationStates.some((state) => state.component.nodes.length > 1)
+    ) {
+        return;
+    }
+    reheatSimulation();
+    liveSimulationFrame = requestAnimationFrame(runLiveSimulationFrame);
+}
+
+/**
+ * Give movable nodes a small deterministic impulse when live mode resumes.
+ * @returns {void}
+ */
+function reheatSimulation() {
+    for (const state of simulationStates) {
+        for (const node of state.component.nodes) {
+            if (node !== state.component.root) {
+                const angle = node.index * 2.399963229728653;
+                node.vx += Math.cos(angle) * 2;
+                node.vy += Math.sin(angle) * 2;
+            }
+        }
+    }
+}
+
+/**
+ * Advance the simulation and draw one animation frame.
+ * @returns {void}
+ */
+function runLiveSimulationFrame() {
+    liveSimulationFrame = null;
+    if (!LIVE_LAYOUT_CHECKBOX.checked || simulationStates.length === 0) {
+        return;
+    }
+
+    simulationStepAccumulator += Number(SIMULATION_SPEED_SLIDER.value);
+    const simulationSteps = Math.floor(simulationStepAccumulator);
+    simulationStepAccumulator -= simulationSteps;
+    for (let step = 0; step < simulationSteps; step += 1) {
+        for (const state of simulationStates) {
+            applySimulationStep(state, 0.35, 0.92);
+        }
+    }
+    if (simulationSteps > 0) {
+        updateGraphPositions();
+    }
+    liveSimulationFrame = requestAnimationFrame(runLiveSimulationFrame);
+}
+
+/**
+ * Freeze the current positions and cancel pending animation frames.
+ * @returns {void}
+ */
+function stopLiveSimulation() {
+    if (liveSimulationFrame !== null) {
+        cancelAnimationFrame(liveSimulationFrame);
+        liveSimulationFrame = null;
+    }
+}
+
+/**
+ * Update SVG geometry after live simulation steps.
+ * @returns {void}
+ */
+function updateGraphPositions() {
+    for (const node of renderedNodes) {
+        nodeElements[node.index].setAttribute('transform', `translate(${node.x} ${node.y})`);
+    }
+    for (const edge of renderedEdges) {
+        updateEdgeGeometry(edge, edgeRenderStates[edge.index]);
+    }
+    updateZoomDependentLabels();
 }
 
 /**
@@ -420,6 +632,8 @@ async function simulateLayout(components) {
 function drawGraph(nodes, edges) {
     tableLabelGroups = [];
     constraintLabelGroups = [];
+    nodeElements = [];
+    edgeRenderStates = [];
     for (const edge of edges) {
         drawEdge(edge);
     }
@@ -469,9 +683,13 @@ function drawEdge(edge) {
         y1: startY,
         x2: endX,
         y2: endY,
+        'marker-start': 'url(#graph-arrowhead-start)',
+        'marker-end': 'url(#graph-arrowhead-end)',
         'aria-hidden': 'true'
     });
     group.append(hitTarget, line);
+    const renderState = { hitTarget, line, labels: [] };
+    edgeRenderStates[edge.index] = renderState;
 
     edge.relationships.forEach((relationship, index) => {
         const label = `PK: ${relationship.pkField.name} / FK: ${relationship.fkField.name}`;
@@ -484,7 +702,9 @@ function drawEdge(edge) {
             transform: `translate(${x} ${y}) scale(1)`,
             'aria-hidden': 'true'
         });
-        constraintLabelGroups.push({ element: labelGroup, x, y });
+        const labelState = { element: labelGroup, x, y, offset };
+        constraintLabelGroups.push(labelState);
+        renderState.labels.push(labelState);
         labelGroup.append(createSvgElement('rect', {
             class: 'graph-edge-label-background',
             x: -width / 2,
@@ -506,6 +726,40 @@ function drawEdge(edge) {
 }
 
 /**
+ * Update a rendered edge and its labels after its nodes move.
+ * @param {!GraphEdge} edge graph edge
+ * @param {!EdgeRenderState} renderState SVG elements for the edge
+ * @returns {void}
+ */
+function updateEdgeGeometry(edge, renderState) {
+    const dx = edge.target.x - edge.source.x;
+    const dy = edge.target.y - edge.source.y;
+    const distance = Math.max(1, Math.hypot(dx, dy));
+    const unitX = dx / distance;
+    const unitY = dy / distance;
+    const startX = edge.source.x + unitX * edge.source.radius;
+    const startY = edge.source.y + unitY * edge.source.radius;
+    const endX = edge.target.x - unitX * edge.target.radius;
+    const endY = edge.target.y - unitY * edge.target.radius;
+    const midpointX = (startX + endX) / 2;
+    const midpointY = (startY + endY) / 2;
+    const normalX = -unitY;
+    const normalY = unitX;
+
+    for (const line of [renderState.hitTarget, renderState.line]) {
+        line.setAttribute('x1', String(startX));
+        line.setAttribute('y1', String(startY));
+        line.setAttribute('x2', String(endX));
+        line.setAttribute('y2', String(endY));
+    }
+
+    for (const label of renderState.labels) {
+        label.x = midpointX + normalX * label.offset;
+        label.y = midpointY + normalY * label.offset;
+    }
+}
+
+/**
  * Draw a table node with a floating label and optional self-reference marker.
  * @param {!GraphNode} node graph node
  * @returns {void}
@@ -519,6 +773,7 @@ function drawNode(node) {
         tabindex: '0',
         'aria-label': `${node.table.name}, ${node.table.fields.size} fields${node.selfRelationships.length > 0 ? ', has self-referencing constraints' : ''}`
     });
+    nodeElements[node.index] = group;
     const dot = createSvgElement('circle', {
         class: 'graph-node-dot',
         r: node.radius,
@@ -526,10 +781,10 @@ function drawNode(node) {
     });
     const labelGroup = createSvgElement('g', {
         class: 'graph-node-label-group',
-        transform: `translate(0 ${-node.radius - 19}) scale(1)`,
+        transform: 'translate(0 0) scale(1)',
         'aria-hidden': 'true'
     });
-    tableLabelGroups.push({ element: labelGroup, y: -node.radius - 19 });
+    tableLabelGroups.push({ element: labelGroup, y: 0 });
     labelGroup.append(createSvgElement('rect', {
         class: 'graph-node-label-background',
         x: -node.labelWidth / 2,
@@ -542,28 +797,15 @@ function drawNode(node) {
         x: 0,
         y: 0
     });
-    label.textContent = node.table.name;
+    label.textContent = `${node.table.name}${node.selfRelationships.length > 0 ? ' \u21ba' : ''}`;
     labelGroup.append(label);
     group.append(dot, labelGroup);
 
     if (node.selfRelationships.length > 0) {
-        const icon = createSvgElement('g', {
-            class: 'graph-self-reference-icon',
-            transform: 'translate(0 0)',
-            'aria-hidden': 'true'
-        });
-        const title = createSvgElement('title');
-        title.textContent = `${node.selfRelationships.length} self-referencing constraint${node.selfRelationships.length === 1 ? '' : 's'}`;
-        const loop = createSvgElement('path', {
-            class: 'graph-self-reference',
-            d: 'M 3.5 -2.5 A 4.5 4.5 0 1 1 -3 -2'
-        });
-        const arrow = createSvgElement('path', {
-            class: 'graph-self-reference-arrow',
-            d: 'M 2 -5 L 5 -4 L 4 -1 Z'
-        });
-        icon.append(title, loop, arrow);
-        group.append(icon);
+        group.setAttribute(
+            'aria-label',
+            `${node.table.name}, ${node.table.fields.size} fields, has self-referencing constraints`
+        );
     }
 
     GRAPH_WORLD.append(group);
@@ -601,6 +843,7 @@ function setInitialViewBox(nodes, edges) {
     maxY += padding;
     initialViewBox = [minX, minY, maxX - minX, maxY - minY];
     writeViewBox(initialViewBox);
+    initialLabelScale = 1 / readGraphPixelScale();
     updateZoomDependentLabels();
 }
 
@@ -817,12 +1060,15 @@ function resetView() {
  * @returns {void}
  */
 function updateZoomDependentLabels() {
-    if (initialViewBox === null) {
+    if (initialViewBox === null || initialLabelScale === null) {
         return;
     }
 
     const zoomLevel = initialViewBox[2] / readViewBox()[2];
-    const tableScale = Math.min(1 / zoomLevel, MAX_TABLE_LABEL_SCALE);
+    const tableScale = Math.min(
+        1 / readGraphPixelScale(),
+        initialLabelScale * MAX_TABLE_LABEL_SCALE
+    );
     for (const label of tableLabelGroups) {
         label.element.setAttribute('transform', `translate(0 ${label.y}) scale(${tableScale})`);
     }
@@ -835,6 +1081,23 @@ function updateZoomDependentLabels() {
         );
         label.element.setAttribute('display', showConstraintLabels ? 'inline' : 'none');
     }
+}
+
+/**
+ * Read the SVG's current screen scale in pixels per graph unit.
+ * @returns {!number} screen scale
+ */
+function readGraphPixelScale() {
+    const matrix = GRAPH_SVG.getScreenCTM();
+    if (matrix === null) {
+        throw new Error('The graph viewport is not available.');
+    }
+
+    const scale = Math.hypot(matrix.a, matrix.b);
+    if (scale === 0) {
+        throw new Error('The graph viewport has no scale.');
+    }
+    return scale;
 }
 
 /**

@@ -2,6 +2,7 @@
 <html>
     <head>
         <title>SQL Visualizer</title>
+        <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="stylesheet" href="styles/main.css">
         <link rel="stylesheet" href="styles/graph.css">
@@ -42,19 +43,44 @@ FILE_ID,FILE_PERMS,SCHEMA1,FILES,IDENTITY,CONSTRAINT3</textarea>
                 <pre id="mermaid-pre" class="mermaid"></pre> -->
 
                 <!-- Interactive frontend -->
-                <section id="graph-frontend" class="graph-frontend" aria-labelledby="graph-heading" hidden>
+                <section id="graph-frontend" class="graph-frontend" aria-labelledby="graph-heading">
                     <div class="graph-toolbar">
                         <div>
                             <h2 id="graph-heading">Database graph</h2>
                             <p id="graph-help">Drag the background to pan, scroll to zoom, and select a table or relationship for details.</p>
                         </div>
-                        <button id="graph-reset-view" type="button" disabled>Reset view</button>
+                        <div class="graph-toolbar-actions">
+                            <label class="graph-live-toggle">
+                                <input id="graph-live-layout" type="checkbox" disabled>
+                                Continue layout simulation
+                            </label>
+                            <button id="graph-reset-view" type="button" disabled>Reset view</button>
+                        </div>
                     </div>
-                    <svg id="database-graph" class="graph-canvas" role="group" aria-labelledby="graph-heading graph-help">
-                        <g id="graph-world"></g>
+                    <div class="graph-speed-row">
+                        <label class="graph-speed-control" for="graph-simulation-speed">
+                            Live simulation speed
+                            <input id="graph-simulation-speed" type="range" min="0.25" max="20" step="0.25" value="1" disabled>
+                            <output id="graph-simulation-speed-value" for="graph-simulation-speed">1x</output>
+                        </label>
+                    </div>
+                    <svg id="database-graph" class="graph-canvas is-disabled" role="group" aria-labelledby="graph-heading graph-help" aria-disabled="true">
+                        <defs>
+                            <marker id="graph-arrowhead-start" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                                <path d="M 10 0 L 0 5 L 10 10 z" fill="var(--graph-edge-color)"></path>
+                            </marker>
+                            <marker id="graph-arrowhead-end" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                                <path d="M 10 0 L 0 5 L 10 10 z" fill="var(--graph-edge-color)"></path>
+                            </marker>
+                        </defs>
+                        <g id="graph-world">
+                            <text id="graph-placeholder" class="graph-placeholder" x="50%" y="50%" text-anchor="middle" dominant-baseline="middle">
+                                Parse the CSV and run the frontend to see the graph.
+                            </text>
+                        </g>
                     </svg>
                     <div id="graph-selection" class="graph-selection" role="status" aria-live="polite" aria-atomic="true">
-                        Select a table or relationship to inspect it.
+                        Table and constraint details will appear here after the graph is loaded.
                     </div>
                 </section>
             </div>

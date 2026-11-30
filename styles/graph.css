@@ -20,7 +20,54 @@
     color: var(--unavailable-status-color);
 }
 
-.graph-toolbar button {
+.graph-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.graph-speed-row {
+    margin-top: 0.65rem;
+}
+
+.graph-speed-control {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.graph-speed-control input {
+    width: 7rem;
+    margin: 0;
+    accent-color: var(--button-color);
+    cursor: pointer;
+}
+
+.graph-speed-control output {
+    min-width: 3ch;
+    font-variant-numeric: tabular-nums;
+}
+
+.graph-live-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.graph-live-toggle input {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    accent-color: var(--button-color);
+}
+
+.graph-toolbar-actions button {
     flex: 0 0 auto;
     margin-top: 0;
 }
@@ -38,6 +85,18 @@
     cursor: grab;
     touch-action: none;
     user-select: none;
+}
+
+.graph-canvas.is-disabled {
+    cursor: default;
+    pointer-events: none;
+}
+
+.graph-placeholder {
+    fill: var(--unavailable-status-color);
+    font-family: system-ui, sans-serif;
+    font-size: 15px;
+    pointer-events: none;
 }
 
 .graph-canvas.is-panning {
@@ -81,6 +140,10 @@
     fill-opacity: 0.88;
 }
 
+.graph-node-label-background {
+    fill-opacity: 0.6;
+}
+
 .graph-node-label,
 .graph-edge-label {
     fill: var(--text-color);
@@ -104,21 +167,8 @@
     stroke-width: 5px;
 }
 
-.graph-node.is-selected .graph-node-label {
+.graph-node.is-selected .graph-node-label-background {
     fill: var(--button-color);
-}
-
-.graph-self-reference {
-    fill: none;
-    stroke: var(--graph-self-reference-color);
-    stroke-width: 1.8px;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.graph-self-reference-arrow {
-    fill: var(--graph-self-reference-color);
-    stroke: none;
 }
 
 .graph-node:focus-visible,
@@ -156,8 +206,8 @@
         flex-direction: column;
     }
 
-    .graph-toolbar button {
-        align-self: flex-start;
+    .graph-toolbar-actions {
+        flex-wrap: wrap;
     }
 
     .graph-canvas {

@@ -1,0 +1,167 @@
+
+.graph-frontend {
+    margin-top: 1.5rem;
+}
+
+.graph-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.graph-toolbar h2,
+.graph-toolbar p {
+    margin: 0;
+}
+
+.graph-toolbar p {
+    margin-top: 0.35rem;
+    color: var(--unavailable-status-color);
+}
+
+.graph-toolbar button {
+    flex: 0 0 auto;
+    margin-top: 0;
+}
+
+.graph-canvas {
+    display: block;
+    width: 100%;
+    height: min(72vh, 900px);
+    min-height: 420px;
+    margin-top: 0.75rem;
+    overflow: hidden;
+    border: 1px solid var(--preview-border-color);
+    border-radius: 0.5rem;
+    background: var(--surface-color);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.graph-canvas.is-panning {
+    cursor: grabbing;
+}
+
+.graph-edge {
+    cursor: pointer;
+}
+
+.graph-edge-hit-target {
+    stroke: transparent;
+    stroke-width: 18px;
+    pointer-events: stroke;
+}
+
+.graph-edge-line {
+    stroke: var(--graph-edge-color);
+    stroke-width: 2px;
+    pointer-events: none;
+}
+
+.graph-edge.is-selected .graph-edge-line {
+    stroke: var(--button-color);
+    stroke-width: 4px;
+}
+
+.graph-node {
+    cursor: pointer;
+}
+
+.graph-node-dot {
+    fill: var(--graph-node-color);
+    stroke: var(--surface-color);
+    stroke-width: 3px;
+}
+
+.graph-node-label-background,
+.graph-edge-label-background {
+    fill: var(--surface-color);
+    fill-opacity: 0.88;
+}
+
+.graph-node-label,
+.graph-edge-label {
+    fill: var(--text-color);
+    font-family: system-ui, sans-serif;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    pointer-events: all;
+}
+
+.graph-node-label {
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.graph-edge-label {
+    font-size: 11px;
+}
+
+.graph-node.is-selected .graph-node-dot {
+    stroke: var(--focus-color);
+    stroke-width: 5px;
+}
+
+.graph-node.is-selected .graph-node-label {
+    fill: var(--button-color);
+}
+
+.graph-self-reference {
+    fill: none;
+    stroke: var(--graph-self-reference-color);
+    stroke-width: 1.8px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.graph-self-reference-arrow {
+    fill: var(--graph-self-reference-color);
+    stroke: none;
+}
+
+.graph-node:focus-visible,
+.graph-edge:focus-visible {
+    outline: none;
+    filter: drop-shadow(0 0 4px var(--focus-color));
+}
+
+.graph-selection {
+    min-height: 3rem;
+    margin-top: 0.75rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 0.5rem;
+    background: var(--secondary-surface-color);
+}
+
+.graph-selection h3,
+.graph-selection p {
+    margin: 0;
+}
+
+.graph-selection h3 + p,
+.graph-selection ul {
+    margin-top: 0.5rem;
+}
+
+.graph-selection ul {
+    padding-left: 1.25rem;
+}
+
+@media (max-width: 600px) {
+    .graph-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .graph-toolbar button {
+        align-self: flex-start;
+    }
+
+    .graph-canvas {
+        height: 65vh;
+        min-height: 340px;
+    }
+}

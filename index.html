@@ -3,7 +3,8 @@
     <head>
         <title>SQL Visualizer</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <link rel="stylesheet" href="style.css">
+        <link rel="stylesheet" href="styles/main.css">
+        <link rel="stylesheet" href="styles/graph.css">
     </head>
     <body>
         <main>
@@ -17,30 +18,54 @@ FILE_ID,FILE_PERMS,SCHEMA1,FILES,IDENTITY,CONSTRAINT3</textarea>
                 <button id="parse-database-button" type="button" aria-live="polite">Parse CSV</button>
                 <p id="database-status" class="database-status is-unavailable" role="status" aria-live="polite">Parse CSV has not been run.</p>
             </div>
-            <label>
-                <input id="include-constraint-names" type="checkbox">
-                Include constraint names on relationships
-            </label>
-            <label>
-                <input id="direction-top-to-bottom" type="checkbox">
-                Flow top-to-bottom
-            </label>
-            <label for="layout-select">Mermaid layout</label>
-            <select id="layout-select">
-                <option value="dagre" selected>Dagre (faster)</option>
-                <option value="elk">ELK (clearer)</option>
-            </select>
-            <button id="run-frontend-button" type="button" disabled>Run frontend</button>
             <p id="error-message" role="alert"></p>
-            <label for="mermaid-source">Mermaid source</label>
-            <textarea id="mermaid-source" spellcheck="false" aria-label="Generated Mermaid source"></textarea>
-            <label for="mermaid-pre">Diagram preview (<a id="download-link" aria-disabled="true" tabindex="-1">download</a>)</label>
-            <pre id="mermaid-pre" class="mermaid"></pre>
+            <button id="run-frontend-button" type="button" disabled>Run frontend</button>
+
+            <div id="frontend-gui">
+                <!-- Mermaid frontend (do not remove) -->
+                <!-- <label>
+                    <input id="include-constraint-names" type="checkbox">
+                    Include constraint names on relationships
+                </label>
+                <label>
+                    <input id="direction-top-to-bottom" type="checkbox">
+                    Flow top-to-bottom
+                </label>
+                <label for="layout-select">Mermaid layout</label>
+                <select id="layout-select">
+                    <option value="dagre" selected>Dagre (faster)</option>
+                    <option value="elk">ELK (clearer)</option>
+                </select>
+                <label for="mermaid-source">Mermaid source</label>
+                <textarea id="mermaid-source" spellcheck="false" aria-label="Generated Mermaid source"></textarea>
+                <label for="mermaid-pre">Diagram preview (<a id="download-link" aria-disabled="true" tabindex="-1">download</a>)</label>
+                <pre id="mermaid-pre" class="mermaid"></pre> -->
+
+                <!-- Interactive frontend -->
+                <section id="graph-frontend" class="graph-frontend" aria-labelledby="graph-heading" hidden>
+                    <div class="graph-toolbar">
+                        <div>
+                            <h2 id="graph-heading">Database graph</h2>
+                            <p id="graph-help">Drag the background to pan, scroll to zoom, and select a table or relationship for details.</p>
+                        </div>
+                        <button id="graph-reset-view" type="button" disabled>Reset view</button>
+                    </div>
+                    <svg id="database-graph" class="graph-canvas" role="group" aria-labelledby="graph-heading graph-help">
+                        <g id="graph-world"></g>
+                    </svg>
+                    <div id="graph-selection" class="graph-selection" role="status" aria-live="polite" aria-atomic="true">
+                        Select a table or relationship to inspect it.
+                    </div>
+                </section>
+            </div>
         </main>
-        <script src="mermaid.min.js"></script>
-        <script src="utils.js"></script>
-        <script src="database.js"></script>
-        <script src="mermaid-frontend.js"></script>
-        <script src="main.js"></script>
+
+
+        <!-- <script src="scripts/mermaid.min.js"></script> -->
+        <script src="scripts/utils.js"></script>
+        <script src="scripts/database.js"></script>
+        <script src="scripts/graph-frontend.js"></script>
+        <!-- <script src="scripts/mermaid-frontend.js"></script> -->
+        <script src="scripts/main.js"></script>
     </body>
 </html>

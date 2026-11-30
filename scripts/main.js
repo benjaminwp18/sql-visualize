@@ -12,7 +12,10 @@ let database = null;
 let lastParseTime = null;
 
 PARSE_DATABASE_BUTTON.addEventListener('click', parseDatabase);
-RUN_FRONTEND_BUTTON.addEventListener('click', () => runFrontend(SQLVMermaidFrontend.renderMermaidFrontend));
+RUN_FRONTEND_BUTTON.addEventListener('click', () => runFrontend(
+    // SQLVMermaidFrontend.renderMermaidFrontend
+    SQLVGraphFrontend.renderGraphFrontend
+));
 CONSTRAINTS_TEXTAREA.addEventListener('change', updateDatabaseStatus);
 
 /**
